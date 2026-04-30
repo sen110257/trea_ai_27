@@ -52,7 +52,7 @@
                 <span class="hot-rank">{{ player.rank }}</span>
               </div>
               <div class="hot-tags">
-                <span class="tag" v-for="tag in player.tags.slice(0, 2)" :key="tag">{{ tag }}</span>
+                <span class="tag" v-for="tag in (player.tags || []).slice(0, 2)" :key="tag">{{ tag }}</span>
               </div>
               <div class="hot-price">
                 <span class="price-value">¥{{ player.pricePerHour }}</span>
@@ -93,7 +93,7 @@
                 <span class="rank-value">{{ player.rank }}</span>
               </div>
               <div class="player-tags">
-                <span class="tag" v-for="tag in player.tags.slice(0, 3)" :key="tag">{{ tag }}</span>
+                <span class="tag" v-for="tag in (player.tags || []).slice(0, 3)" :key="tag">{{ tag }}</span>
               </div>
               <div class="player-bottom">
                 <div class="player-stats">

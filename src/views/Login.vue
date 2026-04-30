@@ -128,11 +128,12 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores'
 import api from '@/api'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 
 const currentTab = ref('login')
@@ -156,7 +157,8 @@ const errors = reactive({
 onMounted(() => {
   userStore.initUser()
   if (userStore.isLoggedIn) {
-    router.push('/home')
+    const redirect = route.query.redirect || '/home'
+    router.push(redirect)
   }
 })
 
@@ -224,7 +226,8 @@ const handleSubmit = async () => {
       } else {
         userStore.register(res.data)
       }
-      router.push('/home')
+      const redirect = route.query.redirect || '/home'
+      router.push(redirect)
     } else {
       alert(res.message || '操作失败')
     }

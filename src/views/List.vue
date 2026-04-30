@@ -21,7 +21,7 @@
           </div>
           <div 
             class="filter-option" 
-            v-for="game in gameCategories.slice(0, 5)" 
+            v-for="game in (gameCategories || []).slice(0, 5)" 
             :key="game.id"
             :class="{ active: filters.gameId === game.id }"
             @click="filters.gameId = game.id; loadPlayers(true)"
@@ -126,7 +126,7 @@
               <span class="rank-value">{{ player.rank }}</span>
             </div>
             <div class="player-tags">
-              <span class="tag" v-for="tag in player.tags.slice(0, 3)" :key="tag">{{ tag }}</span>
+              <span class="tag" v-for="tag in (player.tags || []).slice(0, 3)" :key="tag">{{ tag }}</span>
             </div>
             <div class="player-bottom">
               <div class="player-stats">

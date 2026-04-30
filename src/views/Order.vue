@@ -23,7 +23,7 @@
               <span class="rank-text">{{ player.rank }}</span>
             </div>
             <div class="player-tags-row">
-              <span class="tag" v-for="tag in player.tags.slice(0, 3)" :key="tag">{{ tag }}</span>
+              <span class="tag" v-for="tag in (player.tags || []).slice(0, 3)" :key="tag">{{ tag }}</span>
             </div>
           </div>
         </div>

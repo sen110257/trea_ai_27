@@ -30,7 +30,7 @@
               <span class="rank-badge">{{ player.rank }}</span>
             </div>
             <div class="profile-tags">
-              <span class="tag" v-for="tag in player.tags" :key="tag">{{ tag }}</span>
+              <span class="tag" v-for="tag in (player.tags || [])" :key="tag">{{ tag }}</span>
             </div>
           </div>
         </div>

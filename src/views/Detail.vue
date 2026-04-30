@@ -10,44 +10,44 @@
       </div>
     </div>
     
-    <div class="scroll-container" v-if="player">
+    <div class="scroll-container">
       <div class="profile-section card">
         <div class="profile-top">
           <div class="profile-avatar">
-            <img :src="player.avatar" :alt="player.nickname" />
-            <div class="profile-gender" :class="player.gender">
-              {{ player.gender === 'male' ? '♂' : '♀' }}
+            <img :src="player.avatar || defaultPlayer.avatar" :alt="player.nickname || '陪玩'" />
+            <div class="profile-gender" :class="player.gender || 'unknown'">
+              {{ player.gender === 'male' ? '♂' : player.gender === 'female' ? '♀' : '?' }}
             </div>
           </div>
           <div class="profile-info">
             <div class="profile-name">
-              <span class="name-text">{{ player.nickname }}</span>
-              <span class="age-badge">{{ player.age }}岁</span>
+              <span class="name-text">{{ player.nickname || '加载中...' }}</span>
+              <span class="age-badge">{{ player.age || 0 }}岁</span>
             </div>
             <div class="profile-game">
               <span class="game-icon">🎮</span>
-              <span class="game-name">{{ player.gameName }}</span>
-              <span class="rank-badge">{{ player.rank }}</span>
+              <span class="game-name">{{ player.gameName || '游戏' }}</span>
+              <span class="rank-badge">{{ player.rank || '段位' }}</span>
             </div>
             <div class="profile-tags">
-              <span class="tag" v-for="tag in (player.tags || [])" :key="tag">{{ tag }}</span>
+              <span class="tag" v-for="(tag, index) in (player.tags || [])" :key="index">{{ tag }}</span>
             </div>
           </div>
         </div>
         
         <div class="profile-stats">
           <div class="stat-item">
-            <div class="stat-value">{{ player.orderRate }}%</div>
+            <div class="stat-value">{{ player.orderRate || 0 }}%</div>
             <div class="stat-label">接单率</div>
           </div>
           <div class="stat-divider"></div>
           <div class="stat-item">
-            <div class="stat-value">{{ player.goodRate }}%</div>
+            <div class="stat-value">{{ player.goodRate || 0 }}%</div>
             <div class="stat-label">好评率</div>
           </div>
           <div class="stat-divider"></div>
           <div class="stat-item">
-            <div class="stat-value">{{ player.totalOrders }}</div>
+            <div class="stat-value">{{ player.totalOrders || 0 }}</div>
             <div class="stat-label">完成订单</div>
           </div>
         </div>
@@ -59,7 +59,7 @@
           <span class="title-text">自我介绍</span>
         </div>
         <div class="intro-content">
-          {{ player.introduction }}
+          {{ player.introduction || '暂无介绍' }}
         </div>
       </div>
       
@@ -76,7 +76,7 @@
             </div>
             <div class="price-value">
               <span class="currency">¥</span>
-              <span class="amount">{{ player.pricePerHour }}</span>
+              <span class="amount">{{ player.pricePerHour || 0 }}</span>
               <span class="unit">/小时</span>
             </div>
             <div class="price-desc">灵活下单，随时结束</div>
@@ -89,7 +89,7 @@
             </div>
             <div class="price-value">
               <span class="currency">¥</span>
-              <span class="amount">{{ player.pricePerGame }}</span>
+              <span class="amount">{{ player.pricePerGame || 0 }}</span>
               <span class="unit">/局</span>
             </div>
             <div class="price-desc">一局一付，轻松便捷</div>
@@ -168,7 +168,7 @@
         <div class="current-price">
           <span class="price-label">起</span>
           <span class="price-currency">¥</span>
-          <span class="price-amount">{{ player ? player.pricePerHour : 0 }}</span>
+          <span class="price-amount">{{ (player && player.pricePerHour) || 0 }}</span>
         </div>
         <div class="price-desc">
           {{ selectedPriceType === 'hour' ? '按小时收费' : '按对局收费' }}
@@ -179,7 +179,7 @@
       </button>
     </div>
     
-    <div class="loading-state" v-if="!player && loading">
+    <div class="loading-state" v-if="loading">
       <div class="loading-spinner">⏳</div>
       <div class="loading-text">加载中...</div>
     </div>
@@ -191,30 +191,90 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore, useOrderStore } from '@/stores'
 import api from '@/api'
+import { players } from '@/mock/data'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const orderStore = useOrderStore()
 
-const player = ref(null)
+const defaultPlayer = {
+  id: 0,
+  avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=default%20user%20avatar%20portrait%20simple%20design&image_size=square',
+  nickname: '加载中...',
+  age: 0,
+  gender: 'unknown',
+  gameName: '游戏',
+  rank: '段位',
+  tags: [],
+  pricePerHour: 0,
+  pricePerGame: 0,
+  introduction: '数据加载中...',
+  orderRate: 0,
+  goodRate: 0,
+  totalOrders: 0
+}
+
+const player = ref({ ...defaultPlayer })
 const loading = ref(false)
 const selectedPriceType = ref('hour')
 
-const isFavorite = computed(() => {
-  return player.value ? orderStore.isFavorite(player.value.id) : false
+const playerData = computed(() => {
+  return player.value || defaultPlayer
 })
+
+const safePlayer = computed(() => {
+  const p = player.value || defaultPlayer
+  return {
+    ...p,
+    tags: p.tags || [],
+    avatar: p.avatar || defaultPlayer.avatar,
+    nickname: p.nickname || defaultPlayer.nickname,
+    age: p.age || 0,
+    gender: p.gender || 'unknown',
+    gameName: p.gameName || defaultPlayer.gameName,
+    rank: p.rank || defaultPlayer.rank,
+    pricePerHour: p.pricePerHour || 0,
+    pricePerGame: p.pricePerGame || 0,
+    introduction: p.introduction || defaultPlayer.introduction,
+    orderRate: p.orderRate || 0,
+    goodRate: p.goodRate || 0,
+    totalOrders: p.totalOrders || 0
+  }
+})
+
+const isFavorite = computed(() => {
+  return player.value && player.value.id ? orderStore.isFavorite(player.value.id) : false
+})
+
+const loadPlayerFromMock = () => {
+  const playerId = route.params.id
+  if (!playerId) {
+    return
+  }
+  const id = parseInt(playerId)
+  const foundPlayer = players.find(p => p.id === id)
+  if (foundPlayer) {
+    player.value = { ...foundPlayer }
+  }
+}
 
 onMounted(() => {
   userStore.initUser()
   orderStore.initOrders()
+  
+  if (route.query.priceType) {
+    selectedPriceType.value = route.query.priceType
+  }
+  
+  loadPlayerFromMock()
+  
   loadPlayerDetail()
 })
 
 const loadPlayerDetail = async () => {
   const playerId = route.params.id
   if (!playerId) {
-    router.back()
     return
   }
   
@@ -222,15 +282,11 @@ const loadPlayerDetail = async () => {
   
   try {
     const res = await api.getPlayerById(playerId)
-    if (res.code === 200) {
-      player.value = res.data
-    } else {
-      alert('陪玩不存在')
-      router.back()
+    if (res.code === 200 && res.data) {
+      player.value = { ...res.data }
     }
   } catch (error) {
     console.error('加载陪玩详情失败:', error)
-    alert('加载失败，请稍后重试')
   } finally {
     loading.value = false
   }
@@ -241,7 +297,7 @@ const goBack = () => {
 }
 
 const toggleFavorite = () => {
-  if (player.value) {
+  if (player.value && player.value.id) {
     orderStore.toggleFavorite(player.value)
   }
 }
@@ -251,11 +307,13 @@ const selectPriceType = (type) => {
 }
 
 const goToOrder = () => {
-  if (player.value) {
+  if (player.value && player.value.id) {
     router.push({
       path: `/order/${player.value.id}`,
       query: { priceType: selectedPriceType.value }
     })
+  } else {
+    alert('数据加载中，请稍候重试')
   }
 }
 </script>

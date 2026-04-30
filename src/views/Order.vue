@@ -8,22 +8,22 @@
       <div class="header-right"></div>
     </div>
     
-    <div class="scroll-container" v-if="player">
+    <div class="scroll-container">
       <div class="player-info card">
         <div class="player-card-content">
           <div class="player-avatar">
-            <img :src="player.avatar" :alt="player.nickname" />
+            <img :src="player.avatar || defaultPlayer.avatar" :alt="player.nickname || '陪玩'" />
           </div>
           <div class="player-details">
             <div class="player-name-row">
-              <span class="player-name">{{ player.nickname }}</span>
-              <span class="player-game">{{ player.gameName }}</span>
+              <span class="player-name">{{ player.nickname || '加载中...' }}</span>
+              <span class="player-game">{{ player.gameName || '游戏' }}</span>
             </div>
             <div class="player-rank-row">
-              <span class="rank-text">{{ player.rank }}</span>
+              <span class="rank-text">{{ player.rank || '段位' }}</span>
             </div>
             <div class="player-tags-row">
-              <span class="tag" v-for="tag in (player.tags || []).slice(0, 3)" :key="tag">{{ tag }}</span>
+              <span class="tag" v-for="(tag, index) in (player.tags || []).slice(0, 3)" :key="index">{{ tag }}</span>
             </div>
           </div>
         </div>
@@ -40,7 +40,7 @@
             <div class="type-icon">⏰</div>
             <div class="type-info">
               <div class="type-name">按小时</div>
-              <div class="type-price">¥{{ player.pricePerHour }}/小时</div>
+              <div class="type-price">¥{{ player.pricePerHour || 0 }}/小时</div>
             </div>
             <div class="type-check" v-if="selectedType === 'hour'">✓</div>
           </div>
@@ -53,7 +53,7 @@
             <div class="type-icon">🎯</div>
             <div class="type-info">
               <div class="type-name">按对局</div>
-              <div class="type-price">¥{{ player.pricePerGame }}/局</div>
+              <div class="type-price">¥{{ player.pricePerGame || 0 }}/局</div>
             </div>
             <div class="type-check" v-if="selectedType === 'game'">✓</div>
           </div>
@@ -181,7 +181,7 @@
           <div class="summary-item">
             <span class="summary-label">单价</span>
             <span class="summary-value">
-              ¥{{ selectedType === 'hour' ? player.pricePerHour : player.pricePerGame }}
+              ¥{{ selectedType === 'hour' ? (player.pricePerHour || 0) : (player.pricePerGame || 0) }}
               {{ selectedType === 'hour' ? '/小时' : '/局' }}
             </span>
           </div>
@@ -190,7 +190,7 @@
             <span class="total-label">应付金额</span>
             <span class="total-value">
               <span class="total-currency">¥</span>
-              <span class="total-amount">{{ totalPrice }}</span>
+              <span class="total-amount">{{ totalPrice || 0 }}</span>
             </span>
           </div>
         </div>
@@ -211,7 +211,7 @@
       <div class="price-display">
         <span class="price-label">应付:</span>
         <span class="price-currency">¥</span>
-        <span class="price-amount">{{ totalPrice }}</span>
+        <span class="price-amount">{{ totalPrice || 0 }}</span>
       </div>
       <button 
         class="submit-btn gradient-button" 
@@ -224,7 +224,7 @@
       </button>
     </div>
     
-    <div class="loading-state" v-if="!player && loading">
+    <div class="loading-state" v-if="loading">
       <div class="loading-spinner">⏳</div>
       <div class="loading-text">加载中...</div>
     </div>
@@ -248,13 +248,31 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore, useOrderStore } from '@/stores'
 import api from '@/api'
+import { players } from '@/mock/data'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const orderStore = useOrderStore()
 
-const player = ref(null)
+const defaultPlayer = {
+  id: 0,
+  avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=default%20user%20avatar%20portrait%20simple%20design&image_size=square',
+  nickname: '加载中...',
+  age: 0,
+  gender: 'unknown',
+  gameName: '游戏',
+  rank: '段位',
+  tags: [],
+  pricePerHour: 0,
+  pricePerGame: 0,
+  introduction: '数据加载中...',
+  orderRate: 0,
+  goodRate: 0,
+  totalOrders: 0
+}
+
+const player = ref({ ...defaultPlayer })
 const loading = ref(false)
 const isSubmitting = ref(false)
 const showSuccess = ref(false)
@@ -265,22 +283,54 @@ const selectedHours = ref(2)
 const selectedGames = ref(3)
 const remark = ref('')
 
-const totalPrice = computed(() => {
-  if (!player.value) return 0
-  if (selectedType.value === 'hour') {
-    return player.value.pricePerHour * selectedHours.value
-  } else {
-    return player.value.pricePerGame * selectedGames.value
+const safePlayer = computed(() => {
+  const p = player.value || defaultPlayer
+  return {
+    ...p,
+    tags: p.tags || [],
+    avatar: p.avatar || defaultPlayer.avatar,
+    nickname: p.nickname || defaultPlayer.nickname,
+    gameName: p.gameName || defaultPlayer.gameName,
+    rank: p.rank || defaultPlayer.rank,
+    pricePerHour: p.pricePerHour || 0,
+    pricePerGame: p.pricePerGame || 0
   }
 })
+
+const totalPrice = computed(() => {
+  if (!player.value || !player.value.id) return 0
+  const pricePerHour = safePlayer.value.pricePerHour
+  const pricePerGame = safePlayer.value.pricePerGame
+  if (selectedType.value === 'hour') {
+    const result = pricePerHour * selectedHours.value
+    return isNaN(result) ? 0 : result
+  } else {
+    const result = pricePerGame * selectedGames.value
+    return isNaN(result) ? 0 : result
+  }
+})
+
+const loadPlayerFromMock = () => {
+  const playerId = route.params.id
+  if (!playerId) {
+    return
+  }
+  const id = parseInt(playerId)
+  const foundPlayer = players.find(p => p.id === id)
+  if (foundPlayer) {
+    player.value = { ...foundPlayer }
+  }
+}
 
 onMounted(() => {
   userStore.initUser()
   orderStore.initOrders()
   
-  if (route.query.priceType) {
+  if (route.query.priceType === 'hour' || route.query.priceType === 'game') {
     selectedType.value = route.query.priceType
   }
+  
+  loadPlayerFromMock()
   
   loadPlayerDetail()
 })
@@ -288,7 +338,6 @@ onMounted(() => {
 const loadPlayerDetail = async () => {
   const playerId = route.params.id
   if (!playerId) {
-    router.back()
     return
   }
   
@@ -296,15 +345,11 @@ const loadPlayerDetail = async () => {
   
   try {
     const res = await api.getPlayerById(playerId)
-    if (res.code === 200) {
-      player.value = res.data
-    } else {
-      alert('陪玩不存在')
-      router.back()
+    if (res.code === 200 && res.data) {
+      player.value = { ...res.data }
     }
   } catch (error) {
     console.error('加载陪玩详情失败:', error)
-    alert('加载失败，请稍后重试')
   } finally {
     loading.value = false
   }
@@ -356,19 +401,22 @@ const submitOrder = async () => {
     return
   }
   
-  if (!player.value) return
+  if (!player.value || !player.value.id) {
+    alert('数据加载中，请稍候重试')
+    return
+  }
   
   isSubmitting.value = true
   
   try {
     const orderData = {
-      playerId: player.value.id,
-      playerName: player.value.nickname,
-      playerAvatar: player.value.avatar,
-      gameName: player.value.gameName,
+      playerId: safePlayer.value.id,
+      playerName: safePlayer.value.nickname,
+      playerAvatar: safePlayer.value.avatar,
+      gameName: safePlayer.value.gameName,
       serviceType: selectedType.value,
       serviceAmount: selectedType.value === 'hour' ? selectedHours.value : selectedGames.value,
-      unitPrice: selectedType.value === 'hour' ? player.value.pricePerHour : player.value.pricePerGame,
+      unitPrice: selectedType.value === 'hour' ? safePlayer.value.pricePerHour : safePlayer.value.pricePerGame,
       totalPrice: totalPrice.value,
       remark: remark.value
     }
